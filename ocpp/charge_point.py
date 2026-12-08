@@ -184,6 +184,30 @@ def snake_to_camel_case(
     return data
 
 
+# Fields whose value is defined by the vendor, not by the OCPP schema. Their
+# keys are passed through as they are: renaming them would change a payload
+# the other side has to read exactly as it was sent.
+_OPAQUE_FIELDS: Dict[str, str] = {"DataTransfer": "data"}
+
+
+def _convert_keys(
+    action: str,
+    payload: Any,
+    convert: Callable[[Any], Any],
+) -> Any:
+    """Convert the keys of a payload with `convert`, except inside the
+    vendor-defined field of `action` (see `_OPAQUE_FIELDS`), which is kept
+    unchanged.
+    """
+    field = _OPAQUE_FIELDS.get(action)
+    if field is None or not isinstance(payload, dict) or field not in payload:
+        return convert(payload)
+
+    converted = convert({k: v for k, v in payload.items() if k != field})
+    converted[field] = payload[field]
+    return converted
+
+
 def _is_dataclass_instance(input: Any) -> TypeGuard[DataclassInstance]:
     """Verify if given `input` is a dataclass."""
     return is_dataclass(input) and not isinstance(input, type)
@@ -432,7 +456,7 @@ class ChargePoint:
         #
         # * chargePointVendor becomes charge_point_vendor
         # * firmwareVersion becomes firmwareVersion
-        snake_case_payload = camel_to_snake_case(msg.payload)
+        snake_case_payload = _convert_keys(msg.action, msg.payload, camel_to_snake_case)
 
         try:
             handler: Callable[..., Any] = handlers["_on_action"]
@@ -467,7 +491,9 @@ class ChargePoint:
         #
         # * charge_point_vendor becomes chargePointVendor
         # * firmware_version becomes firmwareVersion
-        camel_case_payload = snake_to_camel_case(response_payload)
+        camel_case_payload = _convert_keys(
+            msg.action, response_payload, snake_to_camel_case
+        )
 
         response = msg.create_call_result(camel_case_payload)
 
@@ -531,13 +557,15 @@ class ChargePoint:
         for this call by setting `skip_schema_validation` to `True`.
 
         """
-        camel_case_payload = snake_to_camel_case(serialize_as_dict(payload))
+        action_name = payload.__class__.__name__
+
+        camel_case_payload = _convert_keys(
+            action_name, serialize_as_dict(payload), snake_to_camel_case
+        )
 
         unique_id = (
             unique_id if unique_id is not None else str(self._unique_id_generator())
         )
-
-        action_name = payload.__class__.__name__
 
         call = Call(
             unique_id=unique_id,
@@ -571,7 +599,9 @@ class ChargePoint:
             response.action = call.action
             await validate_payload(response, self._ocpp_version)
 
-        snake_case_payload = camel_to_snake_case(response.payload)
+        snake_case_payload = _convert_keys(
+            call.action, response.payload, camel_to_snake_case
+        )
         # Create the correct Payload instance based on the received payload. If
         # this method is called with a call.BootNotificationPayload, then it
         # will create a call_result.BootNotificationPayload. If this method is
