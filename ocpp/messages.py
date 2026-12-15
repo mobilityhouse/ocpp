@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING, Any, Dict, Optional, Type, Union
 
 from jsonschema import Draft4Validator
 from jsonschema.exceptions import ValidationError as SchemaValidationError
+from jsonschema.protocols import Validator
+from jsonschema.validators import validator_for
 
 from ocpp._types import OCPPVersion
 from ocpp.exceptions import (
@@ -28,7 +30,7 @@ from ocpp.exceptions import (
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
-_validators: Dict[str, Draft4Validator] = {}
+_validators: Dict[str, Validator] = {}
 
 ASYNC_VALIDATION = True
 
@@ -140,10 +142,11 @@ def get_validator(
     action: str,
     ocpp_version: OCPPVersion,
     parse_float: Union[Type[float], Type[decimal.Decimal]] = float,
-) -> Draft4Validator:
+) -> Validator:
     """
-    Read schema from disk and return as `Draft4Validator`. Instances will be
-    cached for performance reasons.
+    Read schema from disk and return a validator for the JSON Schema draft
+    that the schema declares in `$schema`, `Draft4Validator` if it declares
+    none. Instances will be cached for performance reasons.
 
     The `parse_float` argument can be used to set the conversion method that
     is used to parse floats. It must be a callable taking 1 argument. By
@@ -178,7 +181,8 @@ def get_validator(
     #     Unexpected UTF-8 BOM (decode using utf-8-sig):
     with open(path, "r", encoding="utf-8-sig") as f:
         data = f.read()
-        validator = Draft4Validator(json.loads(data, parse_float=parse_float))
+        schema = json.loads(data, parse_float=parse_float)
+        validator = validator_for(schema, default=Draft4Validator)(schema)
         _validators[cache_key] = validator
 
     return _validators[cache_key]
@@ -256,7 +260,8 @@ def _validate_payload(
         )
 
     try:
-        validator.validate(message.payload)
+        # ChargePoint validates payloads as dicts, never as dataclasses.
+        validator.validate(message.payload)  # type: ignore[arg-type]
     except SchemaValidationError as e:
         if e.validator == "type":
             raise TypeConstraintViolationError(
