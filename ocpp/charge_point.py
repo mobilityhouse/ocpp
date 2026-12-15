@@ -6,7 +6,7 @@ import logging
 import re
 import time
 import uuid
-from dataclasses import Field, asdict, is_dataclass
+from dataclasses import Field, asdict, fields, is_dataclass
 from types import ModuleType
 from typing import (
     TYPE_CHECKING,
@@ -271,6 +271,46 @@ def remove_nones(
     return data
 
 
+def _serialize_set_fields(data: Any) -> Any:
+    """Serialize the dataclasses in `data` as dicts, leaving out every
+    dataclass field whose value is `None`.
+
+    A field that is `None` is an optional field that was not set. Values the
+    application gives as dicts or lists, such as the `data` of a DataTransfer
+    or the members of `custom_data`, are kept as they are, `None` included:
+    in those values `None` is the JSON null.
+
+    @dataclass
+    class StatusInfoType:
+        reason_code: str
+        additional_info: Optional[str] = None
+
+    assert _serialize_set_fields(StatusInfoType(reason_code="Unknown")) == {
+        'reason_code': 'Unknown',
+    }
+
+    assert _serialize_set_fields({"a": None, "b": [1, None]}) == {
+        "a": None,
+        "b": [1, None],
+    }
+
+    """
+    if _is_dataclass_instance(data):
+        return {
+            field.name: _serialize_set_fields(getattr(data, field.name))
+            for field in fields(data)
+            if getattr(data, field.name) is not None
+        }
+
+    if isinstance(data, dict):
+        return {k: _serialize_set_fields(v) for k, v in data.items()}
+
+    if isinstance(data, (list, tuple)):
+        return [_serialize_set_fields(v) for v in data]
+
+    return data
+
+
 def _raise_key_error(action: str, version: OCPPVersion) -> NoReturn | None:
     """
     Checks whether a keyerror returned by _handle_call
@@ -456,11 +496,10 @@ class ChargePoint:
 
             return None
 
-        temp_response_payload = serialize_as_dict(response)
-
-        # Remove nones ensures that we strip out optional arguments
-        # which were not set and have a default value of None
-        response_payload = remove_nones(temp_response_payload)
+        # Optional fields which were not set have a value of None and are
+        # left out. A None inside a value given as a dict or a list is a JSON
+        # null and is kept.
+        response_payload = _serialize_set_fields(response)
 
         # The response payload must be 'translated' from snake_case to
         # camelCase. So:
@@ -531,7 +570,7 @@ class ChargePoint:
         for this call by setting `skip_schema_validation` to `True`.
 
         """
-        camel_case_payload = snake_to_camel_case(serialize_as_dict(payload))
+        camel_case_payload = snake_to_camel_case(_serialize_set_fields(payload))
 
         unique_id = (
             unique_id if unique_id is not None else str(self._unique_id_generator())
@@ -542,7 +581,7 @@ class ChargePoint:
         call = Call(
             unique_id=unique_id,
             action=action_name,
-            payload=remove_nones(camel_case_payload),
+            payload=camel_case_payload,
         )
 
         if not skip_schema_validation:

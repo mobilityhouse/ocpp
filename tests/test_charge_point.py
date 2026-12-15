@@ -3,6 +3,7 @@ from dataclasses import asdict
 import pytest
 
 from ocpp.charge_point import (
+    _serialize_set_fields,
     camel_to_snake_case,
     remove_nones,
     serialize_as_dict,
@@ -513,3 +514,33 @@ async def test_response_injected_to_after_handler(connection):
     # Ensure the after handler actually ran, so the assertions above are not
     # silently skipped.
     assert TestChargePoint.after_boot_notification_call_count == 1
+
+
+def test_serialize_set_fields_leaves_out_unset_fields_only():
+    payload = v201SetNetworkProfile(
+        configuration_slot=1,
+        connection_data=NetworkConnectionProfileType(
+            ocpp_version=OCPPVersionEnumType.ocpp20,
+            ocpp_transport=OCPPTransportEnumType.json,
+            ocpp_csms_url="wss://localhost:9000",
+            message_timeout=60,
+            security_profile=1,
+            ocpp_interface=OCPPInterfaceEnumType.wired0,
+            vpn=None,
+            apn=None,
+        ),
+        custom_data={"vendorId": "v", "note": None, "list": [1, None]},
+    )
+
+    assert _serialize_set_fields(payload) == {
+        "configuration_slot": 1,
+        "connection_data": {
+            "ocpp_version": "OCPP20",
+            "ocpp_transport": "JSON",
+            "ocpp_csms_url": "wss://localhost:9000",
+            "message_timeout": 60,
+            "security_profile": 1,
+            "ocpp_interface": "Wired0",
+        },
+        "custom_data": {"vendorId": "v", "note": None, "list": [1, None]},
+    }
