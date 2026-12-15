@@ -9,6 +9,7 @@ from hypothesis.strategies import binary
 
 import ocpp
 from ocpp.exceptions import (
+    FormationViolationError,
     FormatViolationError,
     NotImplementedError,
     PropertyConstraintViolationError,
@@ -217,19 +218,50 @@ def test_validate_payload_with_valid_payload(ocpp_version):
     _validate_payload(message, ocpp_version=ocpp_version)
 
 
-def test_validate_payload_with_invalid_additional_properties_payload():
+@pytest.mark.parametrize(
+    "ocpp_version, error",
+    [
+        # OCPP-J 1.6 section 4.2.3 spells the code FormationViolation.
+        ("1.6", FormationViolationError),
+        ("2.0.1", FormatViolationError),
+        ("2.1", FormatViolationError),
+    ],
+)
+def test_validate_payload_with_invalid_additional_properties_payload(
+    ocpp_version, error
+):
     """
-    Test if validate_payload raises FormatViolationError when validation of
-    payload with unrequested properties fails.
+    Test if validate_payload raises FormationViolationError (OCPP 1.6) or
+    FormatViolationError (OCPP 2.x) when validation of payload with
+    unrequested properties fails.
     """
     message = CallResult(
         unique_id="1234",
         action=Action.heartbeat,
-        payload={"invalid_key": True},
+        payload={"currentTime": datetime.now().isoformat(), "invalid_key": True},
     )
 
-    with pytest.raises(FormatViolationError):
-        _validate_payload(message, ocpp_version="1.6")
+    with pytest.raises(error):
+        _validate_payload(message, ocpp_version=ocpp_version)
+
+
+@pytest.mark.parametrize(
+    "ocpp_version, error",
+    [("1.6", FormationViolationError), ("2.0.1", FormatViolationError)],
+)
+def test_validate_payload_with_invalid_enum_payload(ocpp_version, error):
+    """
+    Test if validate_payload raises FormationViolationError (OCPP 1.6) or
+    FormatViolationError (OCPP 2.x) when a value is not in an enum.
+    """
+    message = Call(
+        unique_id="1234",
+        action="Reset",
+        payload={"type": "Medium"},
+    )
+
+    with pytest.raises(error):
+        _validate_payload(message, ocpp_version=ocpp_version)
 
 
 def test_validate_payload_with_invalid_type_payload():

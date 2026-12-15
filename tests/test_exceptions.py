@@ -1,7 +1,7 @@
 import pytest
 
 from ocpp.exceptions import (
-    FormatViolationError,
+    FormationViolationError,
     ProtocolError,
     TypeConstraintViolationError,
 )
@@ -42,7 +42,8 @@ def test_exception_show_triggered_message_type_constraint():
 
 
 def test_exception_show_triggered_message_format():
-    # The payload is syntactically incorrect, should trigger a FormatViolationError
+    # The payload is syntactically incorrect, should trigger a
+    # FormationViolationError, the OCPP 1.6 spelling of FormatViolation
     call = Call(
         unique_id=123457,
         action=Action.boot_notification,
@@ -54,6 +55,6 @@ def test_exception_show_triggered_message_format():
         "payload={'syntactically': 'incorrect'}"
     )
 
-    with pytest.raises(FormatViolationError) as exception_info:
+    with pytest.raises(FormationViolationError) as exception_info:
         _validate_payload(call, "1.6")
     assert ocpp_message in str(exception_info.value)
