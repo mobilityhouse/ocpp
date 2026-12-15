@@ -64,8 +64,9 @@ async def test_route_message_with_existing_route(
 @pytest.mark.asyncio
 async def test_route_message_with_no_route(base_central_system, heartbeat_call):
     """
-    Test that a CALLERROR is sent back, reporting that no handler is
-    registred for it.
+    Test that a CALLERROR NotSupported is sent back for an action that the
+    OCPP version defines, but that has no handler (OCPP 2.0.1 Part 4
+    section 4.3).
 
     """
     # Empty the route map
@@ -77,9 +78,31 @@ async def test_route_message_with_no_route(base_central_system, heartbeat_call):
             [
                 4,
                 1,
-                "NotImplemented",
-                "Request Action is recognized but not supported by the receiver",
+                "NotSupported",
+                "Requested Action is recognized but not supported by the receiver",
                 {"cause": "No handler for Heartbeat registered."},
+            ],
+            separators=(",", ":"),
+        )
+    )
+
+
+@pytest.mark.asyncio
+async def test_route_message_with_unknown_action(base_central_system):
+    """
+    Test that a CALLERROR NotImplemented is sent back for an action that the
+    OCPP version does not define (OCPP 2.0.1 Part 4 section 4.3).
+
+    """
+    await base_central_system.route_message('[2,"1","InvalidAction",{}]')
+    base_central_system._connection.send.assert_called_once_with(
+        json.dumps(
+            [
+                4,
+                "1",
+                "NotImplemented",
+                "Requested Action is not known by receiver",
+                {"cause": "InvalidAction not supported by OCPP2.0.1."},
             ],
             separators=(",", ":"),
         )
