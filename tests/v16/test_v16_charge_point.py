@@ -311,3 +311,36 @@ async def test_call_skip_schema_validation(
 
     # Check the actual unique id is equals to the one passed to the call method
     assert actual_unique_id == expected_unique_id
+
+
+@pytest.mark.asyncio
+async def test_route_message_with_corrupt_call(base_central_system):
+    """
+    Test that a CALL that cannot be unpacked, but whose unique id can be
+    read, is answered with a CALLERROR with that unique id.
+
+    """
+    await base_central_system.route_message('[2,"bad-1","Heartbeat"]')
+    sent = json.loads(base_central_system._connection.send.call_args[0][0])
+    assert sent[:3] == [4, "bad-1", "ProtocolError"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "raw_msg",
+    [
+        '[2,"bad-1","Heartbeat",{',
+        '{"messageTypeId":2}',
+        "[]",
+        '[3,"bad-1"]',
+        '[7,"bad-1","Heartbeat",{}]',
+    ],
+)
+async def test_route_message_with_unreadable_message(base_central_system, raw_msg):
+    """
+    Test that OCPP 1.6 does not answer a message that cannot be unpacked,
+    unless it is a CALL whose unique id can be read.
+
+    """
+    await base_central_system.route_message(raw_msg)
+    base_central_system._connection.send.assert_not_called()

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import json
 import logging
 import re
 import time
@@ -389,6 +390,13 @@ class ChargePoint:
                 raw_msg,
                 e,
             )
+            unique_id = self._call_error_unique_id(raw_msg)
+            if unique_id is not None:
+                # The details may hold the raw message, which is not sent back.
+                details = {k: v for k, v in e.details.items() if k == "cause"}
+                await self._send(
+                    CallError(unique_id, e.code, e.description, details).to_json()
+                )
             return
 
         if msg.message_type_id == MessageType.Call:
@@ -403,6 +411,32 @@ class ChargePoint:
         elif msg.message_type_id in [MessageType.CallResult, MessageType.CallError]:
             assert isinstance(msg, (CallResult, CallError))
             self._response_queue.put_nowait(msg)
+
+    def _call_error_unique_id(self, raw_msg: Union[str, bytes]) -> Optional[str]:
+        """
+        Return the unique id of the CALLERROR that answers a message that
+        cannot be unpacked, or None if the message gets no answer.
+
+        A CALL whose unique id can be read is answered with that id. In OCPP
+        2.x a message whose message id cannot be read is answered with id
+        "-1" (OCPP 2.0.1 Part 4, section 4.2.3). A CALLRESULT or CALLERROR,
+        and a message of an unknown type, are not answered.
+        """
+        try:
+            msg = json.loads(raw_msg)
+        except (ValueError, RecursionError):
+            msg = None
+
+        if isinstance(msg, list) and msg:
+            if msg[0] != MessageType.Call:
+                return None
+            if len(msg) > 1 and isinstance(msg[1], str):
+                return msg[1]
+
+        if self._ocpp_version == "1.6":
+            return None
+
+        return "-1"
 
     async def _handle_call(self, msg: Call) -> Any:
         """
