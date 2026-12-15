@@ -1,4 +1,6 @@
+import json
 from dataclasses import asdict
+from pathlib import Path
 
 import pytest
 
@@ -115,6 +117,63 @@ def test_camel_to_snake_case(test_input, expected):
 def test_snake_to_camel_case(test_input, expected):
     result = snake_to_camel_case(test_input)
     assert result == expected
+
+
+@pytest.mark.parametrize(
+    "camel,snake",
+    [
+        ("limit_L2", "limit_l2"),
+        ("dischargeLimit_L3", "discharge_limit_l3"),
+        ("maxChargeApparentPower_L2", "max_charge_apparent_power_l2"),
+        ("setpointReactive_L3", "setpoint_reactive_l3"),
+        ("fixedPF", "fixed_pf"),
+        ("fixedPFAbsorb", "fixed_pf_absorb"),
+        ("fixedPFInject", "fixed_pf_inject"),
+        ("evMaximumLevel1DCInjection", "ev_maximum_level1_dc_injection"),
+        ("evDurationLevel2DCInjection", "ev_duration_level2_dc_injection"),
+        ("evSupportedDERControl", "ev_supported_der_control"),
+        ("prioritizedEMAIDs", "prioritized_emaids"),
+        ("taxRuleID", "tax_rule_id"),
+    ],
+)
+def test_v21_names_with_capitals_round_trip(camel, snake):
+    assert camel_to_snake_case({camel: 1}) == {snake: 1}
+    assert snake_to_camel_case({snake: 1}) == {camel: 1}
+
+
+# soc, soC and soH (#796) and priceScheduleID depend on the type that holds
+# them: the same snake_case name has another spelling elsewhere in OCPP 2.1
+# (PriceLevelScheduleType has priceScheduleId).
+CONTEXT_DEPENDENT_NAMES = {"soc", "soC", "soH", "priceScheduleID"}
+
+
+def _schema_property_names(version_dir):
+    names = set()
+
+    def walk(node):
+        if isinstance(node, dict):
+            names.update(node.get("properties", {}))
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    schemas = Path(__file__).parent.parent / "ocpp" / version_dir / "schemas"
+    for path in schemas.rglob("*.json"):
+        walk(json.loads(path.read_text(encoding="utf-8")))
+    return names
+
+
+@pytest.mark.parametrize("version_dir", ["v16", "v201", "v21"])
+def test_schema_property_names_round_trip(version_dir):
+    names = _schema_property_names(version_dir) - CONTEXT_DEPENDENT_NAMES
+    assert names
+    changed = {
+        name: next(iter(snake_to_camel_case(camel_to_snake_case({name: 1}))))
+        for name in names
+    }
+    assert {k: v for k, v in changed.items() if k != v} == {}
 
 
 def test_remove_nones():
