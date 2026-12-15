@@ -233,7 +233,7 @@ class MeterValues:
 class SecurityEventNotification:
     type: str
     timestamp: str
-    tech_info: Optional[str]
+    tech_info: Optional[str] = None
 
 
 @dataclass
