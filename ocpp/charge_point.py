@@ -274,9 +274,11 @@ def remove_nones(
 def _raise_key_error(action: str, version: OCPPVersion) -> NoReturn | None:
     """
     Checks whether a keyerror returned by _handle_call
-    is supported by the OCPP version or is simply
-    not implemented by the server/client and raises
-    the appropriate error.
+    is an action the OCPP version defines and raises the
+    appropriate error: NotSupported for an action that is
+    recognized but has no handler, NotImplemented for an
+    action that is not known (OCPP-J 1.6 section 4.2.3,
+    OCPP 2.0.1 Part 4 section 4.3).
     """
 
     from ocpp.v16.enums import Action as v16_Action
@@ -285,21 +287,21 @@ def _raise_key_error(action: str, version: OCPPVersion) -> NoReturn | None:
     if version == "1.6":
         try:
             v16_Action(action)
-            raise NotImplementedError(
+            raise NotSupportedError(
                 details={"cause": f"No handler for {action} registered."}
             )
         except ValueError:
-            raise NotSupportedError(
+            raise NotImplementedError(
                 details={"cause": f"{action} not supported by OCPP{version}."}
             )
     elif version in ["2.0", "2.0.1", "2.1"]:
         try:
             v201_Action(action)
-            raise NotImplementedError(
+            raise NotSupportedError(
                 details={"cause": f"No handler for {action} registered."}
             )
         except ValueError:
-            raise NotSupportedError(
+            raise NotImplementedError(
                 details={"cause": f"{action} not supported by OCPP{version}."}
             )
 
@@ -410,8 +412,8 @@ class ChargePoint:
 
         First the '_on_action' hook is executed and its response is returned to
         the client. If there is no '_on_action' hook for Action in the message
-        a CallError with a NotImplementedError is returned. If the Action is
-        not supported by the OCPP version a NotSupportedError is returned.
+        a CallError with a NotSupportedError is returned. If the Action is
+        not known in the OCPP version a NotImplementedError is returned.
 
         Next the '_after_action' hook is executed.
 
