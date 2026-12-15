@@ -217,6 +217,59 @@ def test_validate_payload_with_valid_payload(ocpp_version):
     _validate_payload(message, ocpp_version=ocpp_version)
 
 
+def _notify_ev_charging_needs(energy_amount):
+    return Call(
+        unique_id="1234",
+        action="NotifyEVChargingNeeds",
+        payload={
+            "evseId": 1,
+            "chargingNeeds": {
+                "requestedEnergyTransfer": "AC_three_phase",
+                "acChargingParameters": {
+                    "energyAmount": energy_amount,
+                    "evMinCurrent": 6,
+                    "evMaxCurrent": 32,
+                    "evMaxVoltage": 400,
+                },
+            },
+        },
+    )
+
+
+@pytest.mark.parametrize("energy_amount", [20000, 20000.0])
+def test_validate_payload_draft6_integer(energy_amount):
+    """
+    The OCPP 2.0.1 schemas declare JSON Schema draft-06, in which a number
+    with a zero fractional part is an integer.
+    """
+    _validate_payload(_notify_ev_charging_needs(energy_amount), ocpp_version="2.0.1")
+
+
+def test_validate_payload_draft6_integer_with_fraction():
+    with pytest.raises(TypeConstraintViolationError):
+        _validate_payload(_notify_ev_charging_needs(20000.5), ocpp_version="2.0.1")
+
+
+def test_validate_payload_draft4_integer():
+    """
+    Most OCPP 1.6 schemas declare JSON Schema draft-04, in which 1.0 is not
+    an integer.
+    """
+    message = Call(
+        unique_id="1234",
+        action=Action.start_transaction,
+        payload={
+            "connectorId": 1.0,
+            "idTag": "okTag",
+            "meterStart": 0,
+            "timestamp": "2022-01-25T19:18:30.018Z",
+        },
+    )
+
+    with pytest.raises(TypeConstraintViolationError):
+        _validate_payload(message, ocpp_version="1.6")
+
+
 def test_validate_payload_with_invalid_additional_properties_payload():
     """
     Test if validate_payload raises FormatViolationError when validation of
