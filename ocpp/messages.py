@@ -15,6 +15,7 @@ from jsonschema.exceptions import ValidationError as SchemaValidationError
 
 from ocpp._types import OCPPVersion
 from ocpp.exceptions import (
+    FormationViolationError,
     FormatViolationError,
     NotImplementedError,
     OCPPError,
@@ -255,6 +256,12 @@ def _validate_payload(
             details={"cause": f"Failed to validate action: {message.action}"}
         )
 
+    # OCPP-J 1.6 spells FormatViolation as FormationViolation, see the
+    # docstring of FormationViolationError.
+    format_violation: Type[OCPPError] = (
+        FormationViolationError if ocpp_version == "1.6" else FormatViolationError
+    )
+
     try:
         validator.validate(message.payload)
     except SchemaValidationError as e:
@@ -263,7 +270,7 @@ def _validate_payload(
                 details={"cause": e.message, "ocpp_message": message}
             )
         elif e.validator == "additionalProperties":
-            raise FormatViolationError(
+            raise format_violation(
                 details={"cause": e.message, "ocpp_message": message}
             )
         elif e.validator == "required":
@@ -274,7 +281,7 @@ def _validate_payload(
                 details={"cause": e.message, "ocpp_message": message}
             ) from e
         else:
-            raise FormatViolationError(
+            raise format_violation(
                 details={
                     "cause": f"Payload '{message.payload}' for action "
                     f"'{message.action}' is not valid: {e}",

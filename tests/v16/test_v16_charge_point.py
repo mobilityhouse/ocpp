@@ -4,7 +4,7 @@ from unittest import mock
 
 import pytest
 
-from ocpp.exceptions import FormatViolationError, GenericError
+from ocpp.exceptions import FormationViolationError, GenericError
 from ocpp.messages import CallError
 from ocpp.routing import after, create_route_map, on
 from ocpp.v16 import ChargePoint, call, call_result
@@ -211,7 +211,7 @@ async def test_send_call_with_timeout(connection):
 async def test_send_invalid_call(base_central_system):
     payload = call.Reset(type="Medium")
 
-    with pytest.raises(FormatViolationError):
+    with pytest.raises(FormationViolationError):
         await base_central_system.call(payload)
 
 
