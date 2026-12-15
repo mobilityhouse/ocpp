@@ -1,9 +1,11 @@
 import json
+from unittest.mock import AsyncMock
 
 import pytest
 
+from ocpp.messages import CallResult
 from ocpp.routing import after, create_route_map, on
-from ocpp.v201 import call_result
+from ocpp.v201 import call, call_result
 from ocpp.v201.enums import Action
 
 
@@ -119,3 +121,71 @@ async def test_call_without_unique_id_should_return_a_random_value(
     ) = mock_base_central_system._get_specific_response.call_args_list[0][0]
     # Check the actual unique id is equals to the one internally generated
     assert actual_unique_id == expected_unique_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "request_payload, expected",
+    [
+        (
+            call.DataTransfer(vendor_id="v", data=[1, "two", True, None, {}]),
+            {"vendorId": "v", "data": [1, "two", True, None, {}]},
+        ),
+        (
+            call.DataTransfer(vendor_id="v", data={"a": 1, "b": None}),
+            {"vendorId": "v", "data": {"a": 1, "b": None}},
+        ),
+        (
+            call.Heartbeat(custom_data={"vendorId": "v", "note": None}),
+            {"customData": {"vendorId": "v", "note": None}},
+        ),
+        (
+            call.DataTransfer(vendor_id="v", message_id=None),
+            {"vendorId": "v"},
+        ),
+    ],
+)
+async def test_call_keeps_json_null_inside_values(
+    base_central_system, request_payload, expected
+):
+    """A None inside a dict or list given by the application is a JSON null
+    and is sent; an optional field that is None is not set and is left out.
+    The OCA 2.0.1 schemas give the DataTransfer data no type and let
+    customData have members of any type.
+    """
+    base_central_system._send = AsyncMock()
+    base_central_system._get_specific_response = AsyncMock(
+        return_value=CallResult(
+            unique_id="1337",
+            action="",
+            payload=(
+                {"currentTime": "2026-01-01T00:00:00Z"}
+                if isinstance(request_payload, call.Heartbeat)
+                else {"status": "Accepted"}
+            ),
+        )
+    )
+
+    await base_central_system.call(
+        request_payload, unique_id="1337", skip_schema_validation=True
+    )
+
+    sent = json.loads(base_central_system._send.call_args.args[0])
+    assert sent[3] == expected
+
+
+@pytest.mark.asyncio
+async def test_answer_keeps_json_null_inside_values(base_central_system):
+    @on(Action.data_transfer)
+    def on_data_transfer(vendor_id, **kwargs):
+        return call_result.DataTransfer(
+            status="Accepted", data=[1, "two", True, None, {}], status_info=None
+        )
+
+    setattr(base_central_system, "on_data_transfer", on_data_transfer)
+    base_central_system.route_map = create_route_map(base_central_system)
+
+    await base_central_system.route_message('[2,"1","DataTransfer",{"vendorId":"v"}]')
+
+    sent = json.loads(base_central_system._connection.send.call_args.args[0])
+    assert sent == [3, "1", {"status": "Accepted", "data": [1, "two", True, None, {}]}]
