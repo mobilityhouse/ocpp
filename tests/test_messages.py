@@ -123,7 +123,7 @@ def test_get_validator_with_valid_name():
     """
     schema = get_validator(MessageType.Call, "Reset", ocpp_version="1.6")
 
-    assert schema == _validators["Reset_1.6"]
+    assert schema == _validators[("Reset", "1.6", float)]
     assert schema.schema == {
         "$schema": "http://json-schema.org/draft-04/schema#",
         "title": "ResetRequest",
@@ -146,6 +146,49 @@ def test_get_validator_with_invalid_name():
     """
     with pytest.raises(OSError):
         get_validator(MessageType.Call, "non-existing", ocpp_version="1.6")
+
+
+def test_get_validator_cache_respects_parse_float():
+    """
+    Test that validators cached with different parse_float values are kept
+    apart, so validating a SetChargingProfile payload still works after
+    get_validator was called with the default float parsing first.
+    """
+    _validators.pop(("SetChargingProfile", "1.6", float), None)
+    _validators.pop(("SetChargingProfile", "1.6", decimal.Decimal), None)
+
+    float_validator = get_validator(
+        MessageType.Call, "SetChargingProfile", ocpp_version="1.6"
+    )
+    decimal_validator = get_validator(
+        MessageType.Call,
+        "SetChargingProfile",
+        ocpp_version="1.6",
+        parse_float=decimal.Decimal,
+    )
+
+    assert float_validator is not decimal_validator
+
+    message = Call(
+        unique_id="1234",
+        action=Action.set_charging_profile,
+        payload={
+            "connectorId": 1,
+            "csChargingProfiles": {
+                "chargingProfileId": 1,
+                "stackLevel": 0,
+                "chargingProfilePurpose": "TxProfile",
+                "chargingProfileKind": "Relative",
+                "chargingSchedule": {
+                    "chargingRateUnit": "A",
+                    "chargingSchedulePeriod": [{"startPeriod": 0, "limit": 21.4}],
+                },
+                "transactionId": 123456789,
+            },
+        },
+    )
+
+    _validate_payload(message, ocpp_version="1.6")
 
 
 def test_validate_set_charging_profile_payload():
