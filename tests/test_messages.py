@@ -148,6 +148,47 @@ def test_get_validator_with_invalid_name():
         get_validator(MessageType.Call, "non-existing", ocpp_version="1.6")
 
 
+@pytest.mark.asyncio
+async def test_validate_notify_periodic_event_stream_payload():
+    """
+    The OCPP 2.1 schema distribution names NotifyPeriodicEventStreamRequest
+    without the Request suffix, so the validator could not find it and every
+    notify_periodic_event_stream message failed schema lookup. The message
+    must validate on both the Call and the CallResult side.
+    """
+    call = Call(
+        unique_id="1",
+        action="NotifyPeriodicEventStream",
+        payload={
+            "basetime": "2025-01-01T00:00:00Z",
+            "data": [{"t": 1, "v": "42"}],
+            "id": 0,
+            "pending": 0,
+        },
+    )
+    await validate_payload(call, "2.1")
+
+    call_result = CallResult(
+        unique_id="1",
+        action="NotifyPeriodicEventStream",
+        payload={},
+    )
+    await validate_payload(call_result, "2.1")
+
+    invalid_call = Call(
+        unique_id="2",
+        action="NotifyPeriodicEventStream",
+        payload={
+            "basetime": "2025-01-01T00:00:00Z",
+            "data": [],
+            "id": 0,
+            "pending": 0,
+        },
+    )
+    with pytest.raises(FormatViolationError):
+        await validate_payload(invalid_call, "2.1")
+
+
 def test_validate_set_charging_profile_payload():
     """ " Test if payloads with floats are validated correctly.
 
