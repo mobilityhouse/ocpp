@@ -118,6 +118,8 @@ def camel_to_snake_case(data: Any) -> Any:
         snake_case_dict = {}
         for key, value in data.items():
             key = key.replace("ocppCSMSURL", "ocpp_csms_url")
+            # OCPP 2.1: prioritizedEMAIDs is prioritized_emaids.
+            key = key.replace("EMAIDs", "Emaids")
             key = key.replace("V2X", "_v2x").replace("V2G", "_v2g")
             s1 = re.sub("(.)([A-Z][a-z]+)", r"\1_\2", key)
             key = re.sub("([a-z0-9])([A-Z])(?=\\S)", r"\1_\2", s1).lower()
@@ -156,6 +158,12 @@ def snake_to_camel_case(
     if isinstance(data, dict):
         camel_case_dict = {}
         for key, value in data.items():
+            # OCPP 2.1 names the phases L2 and L3 with an underscore, e.g.
+            # limit_L2 and maxChargePower_L3.
+            suffix = ""
+            phase = re.fullmatch(r"(.+)_l([23])", key)
+            if phase is not None:
+                key, suffix = phase.group(1), "_L" + phase.group(2)
             key = key.replace("soc", "SoC")
             key = key.replace("_v2x", "V2X")
             # The spec uses inconsent casing for "csms" and "url".
@@ -168,8 +176,18 @@ def snake_to_camel_case(
             key = key.replace("_v2x", "V2X")
             key = key.replace("soc_limit_reached", "SOCLimitReached")
             key = key.replace("_v2x", "V2X").replace("_v2g", "V2G")
+            # OCPP 2.1 abbreviations in capitals: fixedPFAbsorb,
+            # evMaximumLevel1DCInjection, evSupportedDERControl,
+            # prioritizedEMAIDs and taxRuleID. (priceScheduleID is not here:
+            # PriceLevelScheduleType spells the same field priceScheduleId.)
+            key = key.replace("fixed_pf", "fixedPF")
+            key = key.replace("_dc_injection", "DC_injection")
+            key = key.replace("_der_control", "DER_control")
+            key = key.replace("prioritized_emaids", "prioritizedEMAIDs")
+            key = key.replace("tax_rule_id", "tax_ruleID")
             components = key.split("_")
             key = components[0] + "".join(x[:1].upper() + x[1:] for x in components[1:])
+            key += suffix
             camel_case_dict[key] = snake_to_camel_case(value)
 
         return camel_case_dict
