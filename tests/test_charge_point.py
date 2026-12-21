@@ -3,6 +3,7 @@ from dataclasses import asdict
 import pytest
 
 from ocpp.charge_point import (
+    _convert_keys,
     camel_to_snake_case,
     remove_nones,
     serialize_as_dict,
@@ -513,3 +514,34 @@ async def test_response_injected_to_after_handler(connection):
     # Ensure the after handler actually ran, so the assertions above are not
     # silently skipped.
     assert TestChargePoint.after_boot_notification_call_count == 1
+
+
+def test_convert_keys_leaves_data_transfer_data_alone():
+    payload = {"vendor_id": "V", "data": {"socket": "/a", "my_key": {"soc": 1}}}
+    assert _convert_keys("DataTransfer", payload, snake_to_camel_case) == {
+        "vendorId": "V",
+        "data": {"socket": "/a", "my_key": {"soc": 1}},
+    }
+    assert _convert_keys(
+        "DataTransfer", {"vendorId": "V", "data": {"chargerId": 1}}, camel_to_snake_case
+    ) == {"vendor_id": "V", "data": {"chargerId": 1}}
+
+
+@pytest.mark.parametrize(
+    "action,payload,expected",
+    [
+        ("DataTransfer", {"vendor_id": "V"}, {"vendorId": "V"}),
+        (
+            "DataTransfer",
+            {"vendor_id": "V", "data": "a_b"},
+            {"vendorId": "V", "data": "a_b"},
+        ),
+        (
+            "BootNotification",
+            {"charging_station": {"vendor_name": "X"}},
+            {"chargingStation": {"vendorName": "X"}},
+        ),
+    ],
+)
+def test_convert_keys_converts_everything_else(action, payload, expected):
+    assert _convert_keys(action, payload, snake_to_camel_case) == expected
