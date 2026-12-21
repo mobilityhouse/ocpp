@@ -5,7 +5,7 @@ from unittest import mock
 import pytest
 
 from ocpp.exceptions import FormatViolationError, GenericError
-from ocpp.messages import CallError
+from ocpp.messages import CallError, CallResult
 from ocpp.routing import after, create_route_map, on
 from ocpp.v16 import ChargePoint, call, call_result
 from ocpp.v16.enums import Action
@@ -311,3 +311,44 @@ async def test_call_skip_schema_validation(
 
     # Check the actual unique id is equals to the one passed to the call method
     assert actual_unique_id == expected_unique_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "kwargs, expected_payload",
+    [
+        (
+            {"type": "SettingSystemTime", "timestamp": "2026-01-01T10:00:00Z"},
+            {"type": "SettingSystemTime", "timestamp": "2026-01-01T10:00:00Z"},
+        ),
+        (
+            {
+                "type": "SettingSystemTime",
+                "timestamp": "2026-01-01T10:00:00Z",
+                "tech_info": "NTP",
+            },
+            {
+                "type": "SettingSystemTime",
+                "timestamp": "2026-01-01T10:00:00Z",
+                "techInfo": "NTP",
+            },
+        ),
+    ],
+)
+async def test_call_security_event_notification(
+    base_central_system, kwargs, expected_payload
+):
+    """techInfo is optional in SecurityEventNotification.req."""
+    base_central_system._send = mock.AsyncMock()
+    base_central_system._get_specific_response = mock.AsyncMock(
+        return_value=CallResult(
+            unique_id="1337",
+            action=Action.security_event_notification,
+            payload={},
+        )
+    )
+
+    await base_central_system.call(call.SecurityEventNotification(**kwargs))
+
+    sent = json.loads(base_central_system._send.call_args[0][0])
+    assert sent[2:] == ["SecurityEventNotification", expected_payload]
