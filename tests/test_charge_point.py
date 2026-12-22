@@ -83,6 +83,10 @@ def test_multiple_classes_with_same_name_for_handler():
             {"v2gCertificateInstallationEnabled": 200},
             {"v2g_certificate_installation_enabled": 200},
         ),
+        # Acronyms per the OCPP 2.1 schemas: PF (power factor) and EMAIDs.
+        ({"fixedPFAbsorb": 1.0}, {"fixed_pf_absorb": 1.0}),
+        ({"fixedPFInject": 2.0}, {"fixed_pf_inject": 2.0}),
+        ({"prioritizedEMAIDs": ["ei1"]}, {"prioritized_emaids": ["ei1"]}),
     ],
 )
 def test_camel_to_snake_case(test_input, expected):
@@ -110,6 +114,10 @@ def test_camel_to_snake_case(test_input, expected):
             {"v2g_certificate_installation_enabled": 200},
             {"v2gCertificateInstallationEnabled": 200},
         ),
+        # Acronyms per the OCPP 2.1 schemas: PF (power factor) and EMAIDs.
+        ({"fixed_pf_absorb": 1.0}, {"fixedPFAbsorb": 1.0}),
+        ({"fixed_pf_inject": 2.0}, {"fixedPFInject": 2.0}),
+        ({"prioritized_emaids": ["ei1"]}, {"prioritizedEMAIDs": ["ei1"]}),
     ],
 )
 def test_snake_to_camel_case(test_input, expected):
