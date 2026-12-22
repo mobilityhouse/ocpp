@@ -111,8 +111,8 @@ async def test_route_message_without_validation(base_central_system):
 @pytest.mark.asyncio
 async def test_route_message_not_supported(base_central_system, not_supported_call):
     """
-    Test that a CALLERROR is sent back, reporting that it is
-    not supported by OCPP version.
+    Test that a CALLERROR NotImplemented is sent back for an action that
+    the OCPP version does not define (OCPP-J 1.6 section 4.2.3).
 
     """
 
@@ -136,7 +136,7 @@ async def test_route_message_not_supported(base_central_system, not_supported_ca
             [
                 4,
                 1,
-                "NotSupported",
+                "NotImplemented",
                 "Requested Action is not known by receiver",
                 {"cause": "InvalidAction not supported by OCPP1.6."},
             ],
@@ -158,7 +158,7 @@ async def test_route_message_with_unhashable_action(base_central_system):
             [
                 4,
                 "evil-1",
-                "NotSupported",
+                "NotImplemented",
                 "Requested Action is not known by receiver",
                 {"cause": "['BootNotification'] not supported by OCPP1.6."},
             ],
@@ -170,8 +170,8 @@ async def test_route_message_with_unhashable_action(base_central_system):
 @pytest.mark.asyncio
 async def test_route_message_with_no_route(base_central_system, heartbeat_call):
     """
-    Test that a CALLERROR is sent back, reporting that no handler is
-    registred for it.
+    Test that a CALLERROR NotSupported is sent back for an action that the
+    OCPP version defines, but that has no handler (OCPP-J 1.6 section 4.2.3).
 
     """
     # Empty the route map
@@ -183,8 +183,8 @@ async def test_route_message_with_no_route(base_central_system, heartbeat_call):
             [
                 4,
                 1,
-                "NotImplemented",
-                "Request Action is recognized but not supported by the receiver",
+                "NotSupported",
+                "Requested Action is recognized but not supported by the receiver",
                 {"cause": "No handler for Heartbeat registered."},
             ],
             separators=(",", ":"),
