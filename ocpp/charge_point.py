@@ -119,6 +119,9 @@ def camel_to_snake_case(data: Any) -> Any:
         for key, value in data.items():
             key = key.replace("ocppCSMSURL", "ocpp_csms_url")
             key = key.replace("V2X", "_v2x").replace("V2G", "_v2g")
+            # The generic regex splits "EMAIDs" into "emaid_s"; the spec
+            # spells the whole acronym out.
+            key = key.replace("prioritizedEMAIDs", "prioritized_emaids")
             s1 = re.sub("(.)([A-Z][a-z]+)", r"\1_\2", key)
             key = re.sub("([a-z0-9])([A-Z])(?=\\S)", r"\1_\2", s1).lower()
 
@@ -168,6 +171,10 @@ def snake_to_camel_case(
             key = key.replace("_v2x", "V2X")
             key = key.replace("soc_limit_reached", "SOCLimitReached")
             key = key.replace("_v2x", "V2X").replace("_v2g", "V2G")
+            # Acronyms spelled out in the 2.1 schemas: "fixedPFAbsorb",
+            # "fixedPFInject" and "prioritizedEMAIDs".
+            key = key.replace("fixed_pf", "fixedPF")
+            key = key.replace("prioritized_emaids", "prioritizedEMAIDs")
             components = key.split("_")
             key = components[0] + "".join(x[:1].upper() + x[1:] for x in components[1:])
             camel_case_dict[key] = snake_to_camel_case(value)
