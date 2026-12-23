@@ -8,7 +8,7 @@ import decimal
 import json
 import os
 from dataclasses import asdict, is_dataclass
-from typing import TYPE_CHECKING, Any, Dict, Optional, Type, Union
+from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple, Type, Union
 
 from jsonschema import Draft4Validator
 from jsonschema.exceptions import ValidationError as SchemaValidationError
@@ -28,7 +28,10 @@ from ocpp.exceptions import (
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
-_validators: Dict[str, Draft4Validator] = {}
+_validators: Dict[
+    Tuple[str, OCPPVersion, Union[Type[float], Type[decimal.Decimal]]],
+    Draft4Validator,
+] = {}
 
 ASYNC_VALIDATION = True
 
@@ -164,7 +167,7 @@ def get_validator(
     if ocpp_version == "2.0":
         schema_name += "_v1p0"
 
-    cache_key = schema_name + "_" + ocpp_version
+    cache_key = (schema_name, ocpp_version, parse_float)
     if cache_key in _validators:
         return _validators[cache_key]
 
