@@ -15,6 +15,7 @@ from ocpp.v16.call import BootNotification, GetConfiguration, MeterValues
 from ocpp.v16.call_result import BootNotification as BootNotificationResult
 from ocpp.v16.datatypes import MeterValue, SampledValue
 from ocpp.v16.enums import Action, RegistrationStatus
+from ocpp.v21.call import Get15118EVCertificate as v21Get15118EVCertificate
 from ocpp.v201 import ChargePoint as cp_201
 from ocpp.v201 import call_result, datatypes, enums
 from ocpp.v201.call import GetVariables as v201GetVariables
@@ -31,7 +32,6 @@ from ocpp.v201.enums import (
     OCPPTransportEnumType,
     OCPPVersionEnumType,
 )
-from ocpp.v21.call import Get15118EVCertificate as v21Get15118EVCertificate
 
 
 def test_getters_should_not_be_called_during_routemap_setup():
@@ -149,7 +149,10 @@ def test_v21_get_15118_ev_certificate_field_matches_wire_key():
             {"ev_supported_der_control": ["MaxCharge"]},
             {"evSupportedDERControl": ["MaxCharge"]},
         ),
-        ({"ev_duration_level1_dc_injection": 1.0}, {"evDurationLevel1DCInjection": 1.0}),
+        (
+            {"ev_duration_level1_dc_injection": 1.0},
+            {"evDurationLevel1DCInjection": 1.0},
+        ),
         # The 2.1 schemas spell phase-indexed keys with an underscore.
         ({"limit_l2": 1.0}, {"limit_L2": 1.0}),
         (
