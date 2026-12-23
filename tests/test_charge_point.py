@@ -15,6 +15,7 @@ from ocpp.v16.call import BootNotification, GetConfiguration, MeterValues
 from ocpp.v16.call_result import BootNotification as BootNotificationResult
 from ocpp.v16.datatypes import MeterValue, SampledValue
 from ocpp.v16.enums import Action, RegistrationStatus
+from ocpp.v21.call import Get15118EVCertificate as v21Get15118EVCertificate
 from ocpp.v201 import ChargePoint as cp_201
 from ocpp.v201 import call_result, datatypes, enums
 from ocpp.v201.call import GetVariables as v201GetVariables
@@ -83,11 +84,38 @@ def test_multiple_classes_with_same_name_for_handler():
             {"v2gCertificateInstallationEnabled": 200},
             {"v2g_certificate_installation_enabled": 200},
         ),
+        # Get15118EVCertificateRequest spells the key "iso15118SchemaVersion";
+        # the payload fields (v201 and v21 alike) are named accordingly.
+        (
+            {"iso15118SchemaVersion": "urn:iso:std:iso:15118:-20:AC"},
+            {"iso15118_schema_version": "urn:iso:std:iso:15118:-20:AC"},
+        ),
+        # Phase-indexed keys keep the underscore; "ID" is an acronym.
+        ({"limit_L2": 1.0}, {"limit_l2": 1.0}),
+        ({"taxRuleID": 3}, {"tax_rule_id": 3}),
     ],
 )
 def test_camel_to_snake_case(test_input, expected):
     result = camel_to_snake_case(test_input)
     assert result == expected
+
+
+def test_v21_get_15118_ev_certificate_field_matches_wire_key():
+    # The 2.1 schema spells the key "iso15118SchemaVersion", so the
+    # payload field is "iso15118_schema_version", matching the wire key
+    # via camel_to_snake_case just like the v201 payload field.
+    payload = serialize_as_dict(
+        v21Get15118EVCertificate(
+            action="Install",
+            exi_request="<exi>",
+            iso15118_schema_version="urn:iso:std:iso:15118:-20:AC",
+        )
+    )
+    assert payload["iso15118_schema_version"] == "urn:iso:std:iso:15118:-20:AC"
+    assert (
+        snake_to_camel_case(payload)["iso15118SchemaVersion"]
+        == "urn:iso:std:iso:15118:-20:AC"
+    )
 
 
 @pytest.mark.parametrize(
@@ -109,6 +137,27 @@ def test_camel_to_snake_case(test_input, expected):
         (
             {"v2g_certificate_installation_enabled": 200},
             {"v2gCertificateInstallationEnabled": 200},
+        ),
+        # The 2.1 schemas spell the plain SOC key of LimitAtSoCType lowercase,
+        # while compound keys use "SoC".
+        ({"soc": 1}, {"soc": 1}),
+        ({"limit_at_soc": 1}, {"limitAtSoC": 1}),
+        # Acronyms per the OCPP 2.1 schemas: SoH, taxRuleID, DER and DC.
+        ({"soh": 99.0}, {"soH": 99.0}),
+        ({"tax_rule_id": 3}, {"taxRuleID": 3}),
+        (
+            {"ev_supported_der_control": ["MaxCharge"]},
+            {"evSupportedDERControl": ["MaxCharge"]},
+        ),
+        (
+            {"ev_duration_level1_dc_injection": 1.0},
+            {"evDurationLevel1DCInjection": 1.0},
+        ),
+        # The 2.1 schemas spell phase-indexed keys with an underscore.
+        ({"limit_l2": 1.0}, {"limit_L2": 1.0}),
+        (
+            {"max_charge_reactive_power_l3": 1.0},
+            {"maxChargeReactivePower_L3": 1.0},
         ),
     ],
 )

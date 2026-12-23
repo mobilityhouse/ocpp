@@ -248,7 +248,7 @@ class FirmwareStatusNotification:
 class Get15118EVCertificate:
     action: CertificateActionEnumType
     exi_request: str
-    iso_15118_schema_version: str
+    iso15118_schema_version: str
     custom_data: Optional[CustomDataType] = None
     maximum_contract_certificate_chains: Optional[int] = None
     prioritized_emaids: Optional[List[str]] = None
