@@ -1,7 +1,11 @@
+import json
 from dataclasses import asdict
+from pathlib import Path
 
+import jsonschema
 import pytest
 
+import ocpp
 from ocpp.charge_point import (
     camel_to_snake_case,
     remove_nones,
@@ -15,6 +19,8 @@ from ocpp.v16.call import BootNotification, GetConfiguration, MeterValues
 from ocpp.v16.call_result import BootNotification as BootNotificationResult
 from ocpp.v16.datatypes import MeterValue, SampledValue
 from ocpp.v16.enums import Action, RegistrationStatus
+from ocpp.v21.call import NotifyPeriodicEventStream
+from ocpp.v21.datatypes import StreamDataElementType
 from ocpp.v201 import ChargePoint as cp_201
 from ocpp.v201 import call_result, datatypes, enums
 from ocpp.v201.call import GetVariables as v201GetVariables
@@ -513,3 +519,35 @@ async def test_response_injected_to_after_handler(connection):
     # Ensure the after handler actually ran, so the assertions above are not
     # silently skipped.
     assert TestChargePoint.after_boot_notification_call_count == 1
+
+
+def test_v21_notify_periodic_event_stream_serializes_per_schema():
+    """The NotifyPeriodicEventStream payload must satisfy its 2.1 schema.
+
+    The schema requires id, pending, basetime and a data array of
+    StreamDataElementType items ({t, v}). The payload is validated with
+    jsonschema directly: the lib's own lookup expects the suffixed
+    NotifyPeriodicEventStreamRequest.json name, which the schema repo
+    does not use for this action yet.
+    """
+    schema_path = (
+        Path(ocpp.__file__).parent
+        / "v21"
+        / "schemas"
+        / ("NotifyPeriodicEventStream.json")
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+
+    payload = snake_to_camel_case(
+        remove_nones(
+            serialize_as_dict(
+                NotifyPeriodicEventStream(
+                    id=1,
+                    pending=0,
+                    basetime="2026-12-23T10:00:00Z",
+                    data=[StreamDataElementType(t=0.5, v="123.4")],
+                )
+            )
+        )
+    )
+    jsonschema.validate(instance=payload, schema=schema)
