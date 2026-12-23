@@ -49,6 +49,7 @@ from ocpp.v21.datatypes import (
     SetMonitoringDataType,
     SetVariableDataType,
     StatusInfoType,
+    StreamDataElementType,
     TariffType,
     TransactionType,
 )
@@ -482,6 +483,15 @@ class NotifyMonitoringReport:
     custom_data: Optional[CustomDataType] = None
     monitor: Optional[List[MonitoringDataType]] = None
     tbc: bool = False
+
+
+@dataclass
+class NotifyPeriodicEventStream:
+    id: int
+    pending: int
+    basetime: str
+    data: List[StreamDataElementType]
+    custom_data: Optional[CustomDataType] = None
 
 
 @dataclass

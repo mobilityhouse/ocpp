@@ -360,6 +360,13 @@ class ConstantStreamDataType:
 
 
 @dataclass
+class StreamDataElementType:
+    t: float
+    v: str
+    custom_data: Optional[CustomDataType] = None
+
+
+@dataclass
 class ConsumptionCostType:
     cost: List[CostType]
     start_value: float
