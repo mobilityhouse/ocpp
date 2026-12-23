@@ -408,6 +408,9 @@ class CallResult:
         self.unique_id = unique_id
         self.payload = payload
 
+        if is_dataclass(payload):
+            self.payload = asdict(payload)
+
         # Strictly speaking no action is required in a CallResult. But in order
         # to validate the message it is needed.
         self.action = action

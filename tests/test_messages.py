@@ -1,6 +1,7 @@
 import decimal
 import json
 import threading
+from dataclasses import dataclass
 from datetime import datetime
 
 import pytest
@@ -325,6 +326,21 @@ def test_call_result_representation():
         str(call) == "<CallResult - unique_id=1, action=Authorize, payload={'status': "
         "'Accepted'}>"
     )
+
+
+def test_call_result_with_dataclass_payload():
+    @dataclass
+    class AuthorizePayload:
+        status: str
+
+    call = CallResult(
+        unique_id="1",
+        action=Action.authorize,
+        payload=AuthorizePayload(status="Accepted"),
+    )
+
+    assert call.payload == {"status": "Accepted"}
+    assert call.to_json() == '[3,"1",{"status":"Accepted"}]'
 
 
 def test_creating_exception_from_call_error():
