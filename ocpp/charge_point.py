@@ -156,7 +156,11 @@ def snake_to_camel_case(
     if isinstance(data, dict):
         camel_case_dict = {}
         for key, value in data.items():
-            key = key.replace("soc", "SoC")
+            # The 2.1 schemas spell the plain SOC key of LimitAtSoCType
+            # lowercase ("soc"), while compound keys use "SoC"
+            # ("limitAtSoC", "bulkSoC").
+            if key != "soc":
+                key = key.replace("soc", "SoC")
             key = key.replace("_v2x", "V2X")
             # The spec uses inconsent casing for "csms" and "url".
             # E.g. "OcppCsmsUrl" vs "ResponderURL" and "CSMSRootCertificate"
@@ -164,12 +168,26 @@ def snake_to_camel_case(
             key = key.replace("receipt_url", "receiptUrl")
             key = key.replace("csms", "CSMS")
             key = key.replace("_url", "URL")
-            key = key.replace("soc", "SoC").replace("_SoCket", "Socket")
+            if key != "soc":
+                key = key.replace("soc", "SoC")
+            key = key.replace("_SoCket", "Socket")
             key = key.replace("_v2x", "V2X")
             key = key.replace("soc_limit_reached", "SOCLimitReached")
             key = key.replace("_v2x", "V2X").replace("_v2g", "V2G")
+            # Acronyms spelled out in the 2.1 schemas: "soH",
+            # "taxRuleID", "evSupportedDERControl" and
+            # "evDurationLevel1DCInjection".
+            key = key.replace("soh", "soH")
+            key = key.replace("tax_rule_id", "taxRuleID")
+            key = key.replace("ev_supported_der_control", "evSupportedDERControl")
+            key = key.replace("dc_injection", "DCInjection")
+            # The 2.1 schemas spell phase-indexed keys with an underscore:
+            # "limit_L2" and "maxChargeReactivePower_L3".
+            phase_indexed = key.endswith(("_l2", "_l3"))
             components = key.split("_")
             key = components[0] + "".join(x[:1].upper() + x[1:] for x in components[1:])
+            if phase_indexed:
+                key = key[:-2] + "_" + key[-2:]
             camel_case_dict[key] = snake_to_camel_case(value)
 
         return camel_case_dict
