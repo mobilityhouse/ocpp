@@ -530,8 +530,11 @@ def test_v21_notify_periodic_event_stream_serializes_per_schema():
     NotifyPeriodicEventStreamRequest.json name, which the schema repo
     does not use for this action yet.
     """
-    schema_path = Path(ocpp.__file__).parent / "v21" / "schemas" / (
-        "NotifyPeriodicEventStream.json"
+    schema_path = (
+        Path(ocpp.__file__).parent
+        / "v21"
+        / "schemas"
+        / ("NotifyPeriodicEventStream.json")
     )
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
 
